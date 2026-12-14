@@ -1,0 +1,14 @@
+# Exclude 587 MB archive (exceeds GitHub 100 MB per-file limit; contents live in site/)
+Prime Tower - Website.zip
+*.zip
+
+# Vercel & tooling
+.vercel
+node_modules
+.env
+.env.*
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

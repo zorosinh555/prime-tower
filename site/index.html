@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prime Tower · Mehsana</title>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script></head>
+<body data-mode="tower">
+<main>
+<canvas id="web" aria-label="Interactive 3D model"></canvas>
+<div id="hero"><div id="frame"><img id="render" src="views/Arrival.webp" alt="Prime Tower, Mehsana. Architectural visualisation" draggable="false">
+<svg id="bands" viewBox="0 0 1600 900" aria-label="Choose a floor"></svg></div></div>
+<div id="film" hidden><img id="still" alt="Prime Tower tour view"><canvas id="sphere" aria-label="Drag for 360 degree view" hidden></canvas></div>
+<div id="shade"></div>
+<header>
+<button id="brand" aria-label="Prime Tower home"><img src="mark.svg" alt=""><span>PRIME <b>TOWER</b><small>MEHSANA</small></span></button>
+<nav><button id="back" hidden>← Back</button><button id="guide"><svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6Z"/></svg>Guided tour</button><button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></nav>
+</header>
+<section id="intro"><div class="eyebrow">Mehsana, Gujarat</div><h1>Prime<br><em>Tower</em></h1><p>3 &amp; 4 BHK residences</p><button class="primary" id="explore"><span>Explore floor 07</span><i>↗</i></button></section>
+<div id="rail" aria-label="Floor selector"></div>
+<div id="tags"></div>
+<div id="caption" hidden><small></small><h2></h2></div>
+<div id="hint"></div>
+<div id="toolbar"></div>
+<div id="near"></div>
+<div id="pad" hidden><button data-key="w" aria-label="Forward">↑</button><button data-key="a" aria-label="Left">←</button><button data-key="s" aria-label="Backward">↓</button><button data-key="d" aria-label="Right">→</button></div>
+<div id="veil" hidden><div><img src="mark.svg" alt=""><span>Loading model</span></div></div>
+<div id="notice" hidden></div>
+</main><script type="module" src="app.js"></script></body></html>

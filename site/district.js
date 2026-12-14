@@ -1,0 +1,97 @@
+import * as T from 'three';
+import {GLTFLoader} from './lib/GLTFLoader.js';
+
+// The same surface buffers and placements feed Blender and the interactive scene.
+export async function district(view) {
+ const loader=new GLTFLoader(), images=new T.TextureLoader(), pending=[];
+ const [layout,buf,apartments,works]=await Promise.all([
+  fetch('data/district.json').then(r=>r.json()),
+  fetch('data/district.gz').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
+  loader.loadAsync('models/outsideapartment.glb'),loader.loadAsync('models/underconstructionbuilding.glb')
+ ]);
+ const root=new T.Group();root.name='Mapped neighbourhood';
+ const maps={};
+ function texture(file,colour=false,repeat=1,repeatY=repeat){
+  const key=[file,colour,repeat,repeatY].join(':');
+  if(maps[key])return maps[key];
+  const map=new T.Texture();
+  pending.push(images.loadAsync('maps/'+file).then(t=>{map.image=t.image;map.needsUpdate=true}));
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace;
+  map.repeat.set(repeat,repeatY);
+  map.anisotropy=Math.min(12,view.r.capabilities.getMaxAnisotropy());
+  return maps[key]=map
+ }
+ const mat=(params={})=>new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.98,...params});
+ const leaf=(key,normal)=>mat({
+  map:texture(key+'.jpg',true),alphaMap:texture(key+'_a.png'),alphaTest:.39,
+  alphaToCoverage:true,normalMap:normal?texture(normal+'.jpg'):null,normalScale:new T.Vector2(.38,.38)
+ });
+ const mats={
+  soil:mat({color:0xc3c2af,map:texture('district_ground.jpg',true),normalMap:texture('district_relief.jpg',false,288,176),normalScale:new T.Vector2(.73,.73)}),
+  road:mat({map:texture('asphalt_02_d.webp',true),normalMap:texture('asphalt_02_n.webp'),roughnessMap:texture('asphalt_02_r.webp'),color:0xaaa8a8}),
+  pad:mat({map:texture('district_micro.jpg',true),color:0xffe9cf}),
+  line:mat({color:0xece6d9}),kerb:mat({color:0xcdc3b6}),
+  rye:mat({roughness:.78}),blade:mat({color:0xd9e6b9}),weed:leaf('district_weed'),leaves:leaf('district_green','district_veins'),
+  sprig:mat({map:texture('tree_small_02_leaves_diff.webp',true),alphaMap:texture('tree_small_02_leaves_alpha.webp'),alphaTest:.32,alphaToCoverage:true}),
+  bark:mat({map:texture('district_bark.jpg',true)}),pebble:mat({color:0xe2ceb2,map:texture('district_mud.jpg',true)})
+ };
+ const detail=texture('district_mud.jpg',true),herbs=texture('leafy_grass_d.webp',true);
+ // Close range ground grain is locked to world space. Distance filtering suppresses sparkle.
+ mats.soil.onBeforeCompile=s=>{
+  s.uniforms.grainMap={value:detail};s.uniforms.herbs={value:herbs};
+  s.fragmentShader='uniform sampler2D grainMap, herbs;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   vec3 grain=texture2D(grainMap,vMapUv*vec2(367.,224.)).rgb;
+   vec3 herbage=texture2D(herbs,vMapUv*vec2(540.,330.)).rgb;
+   float nearby=1.-smoothstep(8.,38.,length(vViewPosition));
+   grain=mix(vec3(.17,.135,.086),mix(grain*1.3,herbage,.49),nearby);
+   diffuseColor.rgb*=clamp(1.+(grain-vec3(.17,.135,.086))*7.6,.42,1.68);`);
+ };
+ const batches={};
+ function batch(name,g,m,items,shadows){
+  const inst=new T.InstancedMesh(g,m,items.length);
+  inst.name=name;inst.raycast=()=>{};inst.receiveShadow=true;inst.castShadow=shadows;
+  for(let i=0;i<items.length;i++)inst.setMatrixAt(i,items[i]);
+  if(name.startsWith('rye'))inst.userData.groundCover=true;
+  if(/^(tuft|stone)/.test(name))inst.userData.micro=true;
+  root.add(inst);return inst
+ }
+ const tmp=new T.Object3D();
+ for(const [name,type,offset,count,n] of layout.geo){
+  const g=new T.BufferGeometry();
+  const array=new Float32Array(buf,offset,count*8);
+  const data=new T.InterleavedBuffer(array,8);
+  for(const [attr,len,off] of [['position',3,0],['uv',2,3],['color',3,5]])g.setAttribute(attr,new T.InterleavedBufferAttribute(data,len,off));
+  g.setIndex(new T.BufferAttribute(new Uint32Array(buf,offset+count*32,n),1));g.computeVertexNormals();
+  if(!batches[name]){
+   const chunks=batches[name]={};
+   for(const [x,y,z,s,a,t] of layout.instances[name]){
+    const tile=name==='base'?'all':Math.floor(x/135)+'_'+Math.floor(y/135);
+    tmp.position.set(x,y,z);tmp.rotation.set(0,0,a);tmp.scale.set(s,s,s*t);tmp.updateMatrix();
+    (chunks[tile]??=[]).push(tmp.matrix.clone())
+   }
+  }
+  for(const matrices of Object.values(batches[name]))batch(name+' '+type,g,mats[type],matrices,name!=='base'&&!name.startsWith('stone'))
+ }
+ for(const [isWorks,asset] of [[true,works],[false,apartments]]){
+  const mesh=asset.scene.getObjectByProperty('isMesh',true),g=mesh.geometry;
+  g.rotateX(Math.PI/2);g.computeBoundingBox();const box=g.boundingBox;
+  const c=box.getCenter(new T.Vector3()),length=box.max.y-box.min.y;
+  g.translate(-c.x,-c.y,-box.min.z);
+  const byGroup={};
+  for(const [area,x,y,l,a] of layout.buildings)if((area==='works')===isWorks){
+   tmp.position.set(x,y,-.115);tmp.rotation.set(0,0,a);tmp.scale.setScalar(l/length);tmp.updateMatrix();
+   (byGroup[area]??=[]).push(tmp.matrix.clone())
+  }
+  const url='models/'+(isWorks?'underconstructionbuilding':'outsideapartment')+'-far.gz';
+  const r=await fetch(url),indices=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const far=new T.BufferGeometry();far.attributes=g.attributes;
+  far.setIndex(new T.BufferAttribute(new Uint32Array(indices),1));far.computeBoundingSphere();
+  for(const [zone,items] of Object.entries(byGroup)){
+   const inst=batch(zone,g,mesh.material,items,true);
+   inst.userData.detail=g;inst.userData.far=far
+  }
+ }
+ await Promise.all(pending);
+ return root
+}
