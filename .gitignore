@@ -1,6 +1,7 @@
 # Exclude 587 MB archive (exceeds GitHub 100 MB per-file limit; contents live in site/)
 Prime Tower - Website.zip
 *.zip
+new deploy/
 
 # Vercel & tooling
 .vercel

@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head><base href="./assets-3c5ab972233da1/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Prime Tower · Mehsana</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script></head>
 <body data-mode="tower">
 <main>
+<div id="quick" hidden></div>
 <canvas id="web" aria-label="Interactive 3D model"></canvas>
-<div id="hero"><div id="frame"><img id="render" src="views/Arrival.webp" alt="Prime Tower, Mehsana. Architectural visualisation" draggable="false">
+<div id="hero"><div id="frame"><img id="render" fetchpriority="high" src="views/Arrival.webp" alt="Prime Tower, Mehsana. Architectural visualisation" draggable="false">
 <svg id="bands" viewBox="0 0 1600 900" aria-label="Choose a floor"></svg></div></div>
 <div id="film" hidden><img id="still" alt="Prime Tower tour view"><canvas id="sphere" aria-label="Drag for 360 degree view" hidden></canvas></div>
 <div id="shade"></div>
