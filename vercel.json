@@ -6,7 +6,7 @@
   "outputDirectory": "site",
   "headers": [
     {
-      "source": "/assets-3c5ab972233da1-m2/(.*)",
+      "source": "/assets-3c5ab972233da1-m3/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
