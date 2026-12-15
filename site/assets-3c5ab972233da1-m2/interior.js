@@ -1,24 +1,36 @@
 import * as T from 'three';
+import {loadBitmap} from './mobile.js';
 
 // Two fixed sources of indirect and direct irradiance. Planar charts have a
 // blue component of 1. Curved meshes interpolate encoded RGB at the vertices.
 // Neither sample coordinate depends on the camera or on nearby door state.
 export class Interior {
- constructor(name){
+ constructor(name,mobile=false){
   this.name=name;
+  this.mobile=mobile;
   this.enabled={value:false};
   this.atlas={value:null};
   this.materials=new Map();
  }
  async load(){
-  const loader=new T.TextureLoader();
-  const [t,park]=await Promise.all([loader.loadAsync('maps/'+this.name+'-light.png'),
-   this.name==='walk'?loader.loadAsync('maps/skyline.jpg'):null]);
+  const loadTex=async(url,maxDim,colour)=>{
+   if(!this.mobile){
+    const t=await new T.TextureLoader().loadAsync(url);
+    t.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace;
+    return t
+   }
+   const im=await loadBitmap(url,{maxDim,flipY:true,queue:true});
+   const t=new T.Texture(im);
+   t.flipY=false;
+   t.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace;
+   t.needsUpdate=true;
+   return t
+  };
+  const t=await loadTex('maps/'+this.name+'-light.png',1024,false);
+  const park=this.name==='walk'?await loadTex('maps/skyline.jpg',1024,true):null;
   if(park){
-   park.colorSpace=T.SRGBColorSpace;
    park.mapping=T.EquirectangularReflectionMapping;this.park=park
   }
-  t.colorSpace=T.NoColorSpace;
   // Atlas padding protects bilinear taps. Whole-atlas mipmaps would bleed
   // across charts, especially when viewed obliquely in long corridors.
   t.generateMipmaps=false;t.minFilter=T.LinearFilter;

@@ -16,12 +16,16 @@ export function chooseQuick(){
   return mode!=='live'&&/swiftshader|llvmpipe|software|intel.*(HD|UHD).*graphics|microsoft basic/i.test(name)
  }catch{return true}
 }
-export function switchMode(quick,floor){
+export function switchMode(quick,floor,view,unit,room){
  if(!quick&&!window.WebGL2RenderingContext){
   const notice=$('notice');notice.hidden=false;notice.textContent='WebGL 2 unavailable. Using Light 360°.';setTimeout(()=>notice.hidden=true,3400);return
  }
  const u=new URL(location.href);u.hash='';u.searchParams.set('mode',quick?'quick':'live');
- u.searchParams.set('floor',floor);location.assign(u)
+ u.searchParams.set('floor',floor);
+ if(view)u.searchParams.set('view',view);else u.searchParams.delete('view');
+ if(unit!=null)u.searchParams.set('unit',unit);else u.searchParams.delete('unit');
+ if(room)u.searchParams.set('room',room);else u.searchParams.delete('room');
+ location.assign(u)
 }
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const animate=(el,keys,ms)=>{if(!reduced.matches&&el.animate)el.animate(keys,{duration:ms,easing:'cubic-bezier(.22,.55,.2,1)'})};
@@ -136,7 +140,7 @@ export function runQuick({mode,floor,unit,room,rooms,roomName,go,button,title,me
     flipDoor=()=>enter(room,false,!open);
     button(near,open?'Close balcony':'Open balcony',flipDoor)
    }
-   if(!standalone)add('Live 3D',()=>switchMode(false,floor),'live');
+   if(!standalone)add('Live 3D',()=>switchMode(false,floor,'walk',unit,room),'live');
    if(auto)playTimer=setTimeout(()=>enter(next(),true),5600)
   }).catch(fail)
  }else{
@@ -150,6 +154,7 @@ export function runQuick({mode,floor,unit,room,rooms,roomName,go,button,title,me
    if(!isPlan){
     img.className='qMap';title('Neighbourhood','Prime Tower');
     for(const k of ['Site plan','Aerial','Street'])add(k,()=>go('map',floor,unit,k),k===(room==='Aerial'||room==='Street'?room:'Site plan')?'active':'');
+    if(!standalone)add('3D orbit',()=>switchMode(false,floor,'orbit'),'live');
     return
    }
    const [w,h,cx,cy]=plans[key],sx=single&&unit>=4?-1:1,sy=single&&[1,5].includes(unit)?-1:1;
@@ -182,7 +187,7 @@ export function runQuick({mode,floor,unit,room,rooms,roomName,go,button,title,me
    }else{
     add('Guided tour',()=>enter(current[0],true));
     add('Explore rooms',()=>enter(current[0]),'bright');
-    if(!standalone)add('Live 3D',()=>switchMode(false,floor),'live')
+    if(!standalone)add('Live 3D',()=>switchMode(false,floor,single?'unit':'floor',unit),'live')
    }
    if(single)message('Tap a room for a 360° view',2200)
   }).catch(fail)

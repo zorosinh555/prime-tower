@@ -1,3 +1,4 @@
+import {isLowMemory,loadBitmap} from './mobile.js';
 import {installBalcony,slide} from './balcony.js';
 import {canClose,extra,planRoom,amenityAt} from './rooms.js';
 import {access,cutPanels} from './access.js';
@@ -48,11 +49,11 @@ const WALL_RADIAL_ANGLES=[0,Math.PI/4,Math.PI/2,3*Math.PI/4,Math.PI,-3*Math.PI/4
 export class Viewer{
  constructor(canvas,dirty){
   this.original=new URLSearchParams(location.search).get('quality')==='original';
-  this.mobile=!this.original&&(matchMedia('(pointer:coarse)').matches||navigator.deviceMemory<=4);
+  this.mobile=!this.original&&isLowMemory();
   this.canvas=canvas;this.dirty=dirty;
   const s=this.scene=new T.Scene(),cam=this.camera=new T.PerspectiveCamera(40,1,.12,260);
   cam.up.copy(up);cam.position.set(0,-23,45);
-  const r=this.r=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+  const r=this.r=new T.WebGLRenderer({canvas,alpha:true,antialias:!this.mobile,powerPreference:this.mobile?'default':'high-performance'});
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.shadowMap.autoUpdate=false;
   r.toneMapping=T.AgXToneMapping??T.ACESFilmicToneMapping;r.toneMappingExposure=1;
   const c=this.ctrl=new OrbitControls(cam,canvas);
@@ -60,9 +61,10 @@ export class Viewer{
   this.arch=new Architecture(this);this.fittings=new Fittings(this);this.root=group();s.add(this.root);
   this.ambient=new T.HemisphereLight(0xfff5e3,0xc5cbe2,1.35);this.ambient.position.copy(up);s.add(this.ambient);
   const sun=this.sun=new T.DirectionalLight(0xffedcf,2.6);sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.018;sun.shadow.bias=-.00015;sun.shadow.radius=2;
+  const initShadow=this.mobile?1024:2048;
+  sun.shadow.mapSize.set(initShadow,initShadow);sun.shadow.normalBias=.018;sun.shadow.bias=-.00015;sun.shadow.radius=2;
   s.add(sun,sun.target);
-  this.interiors={homes:new Interior('walk'),podium:new Interior('podium')};
+  this.interiors={homes:new Interior('walk',this.mobile),podium:new Interior('podium',this.mobile)};
   this.mirrors=new Mirrors();
   this.assets=[];
   this.assets.push(new HDRLoader().loadAsync('maps/sky.hdr').then(t=>{
@@ -75,8 +77,8 @@ export class Viewer{
   this.resize();
  }
  resize(){
-  const density=innerWidth<760?Math.min(devicePixelRatio,1.5):Math.min(1.6,Math.max(1.2,devicePixelRatio));
-  this.r.setPixelRatio(Math.min(density,Math.max(1,Math.sqrt((this.mobile?1800000:3600000)/(innerWidth*innerHeight)))));
+  const density=this.mobile?Math.min(devicePixelRatio,1.25):innerWidth<760?Math.min(devicePixelRatio,1.5):Math.min(1.6,Math.max(1.2,devicePixelRatio));
+  this.r.setPixelRatio(Math.min(density,Math.max(1,Math.sqrt((this.mobile?950000:3600000)/(innerWidth*innerHeight)))));
   this.r.setSize(innerWidth,innerHeight,false);this.camera.aspect=innerWidth/innerHeight;
   this.camera.updateProjectionMatrix();
   if(this.aerial&&this.camera.position.z>540)this.frameMap();
@@ -87,23 +89,26 @@ export class Viewer{
   const id=k+'-'+s+'-'+colour;
   if(this.textures[id])return this.textures[id];
   const t=new T.Texture();
-  const cap=this.r.capabilities.maxTextureSize;
+  const cap=this.mobile?(colour?512:256):this.r.capabilities.maxTextureSize;
   const src=k+'-'+cap;
-  if(!this.images.has(src))this.images.set(src,get('maps/'+k+'.webp').then(r=>r.blob()).then(async blob=>{
-   const opts={imageOrientation:'flipY',colorSpaceConversion:'none'};
-   const bmp=await createImageBitmap(blob,opts);
-   if(Math.max(bmp.width,bmp.height)<=cap)return bmp;
-   const scale=cap/Math.max(bmp.width,bmp.height);
-   const out=await createImageBitmap(blob,{...opts,resizeWidth:Math.round(bmp.width*scale),resizeHeight:Math.round(bmp.height*scale),resizeQuality:'high'});
-   bmp.close();return out
-  }));
+  if(!this.images.has(src)){
+   const p=this.mobile?loadBitmap('maps/'+k+'.webp',{maxDim:cap,flipY:true,queue:true}):get('maps/'+k+'.webp').then(r=>r.blob()).then(async blob=>{
+    const opts={imageOrientation:'flipY',colorSpaceConversion:'none'};
+    const bmp=await createImageBitmap(blob,opts);
+    if(Math.max(bmp.width,bmp.height)<=cap)return bmp;
+    const scale=cap/Math.max(bmp.width,bmp.height);
+    const out=await createImageBitmap(blob,{...opts,resizeWidth:Math.round(bmp.width*scale),resizeHeight:Math.round(bmp.height*scale),resizeQuality:'high'});
+    bmp.close();return out
+   });
+   this.images.set(src,p)
+  }
   this.imageSources??=new Map();
   if(!this.imageSources.has(src))this.imageSources.set(src,new T.TextureSource());
   t.source=this.imageSources.get(src);t.flipY=false;
   this.assets.push(this.images.get(src).then(im=>{t.image=im;t.needsUpdate=true}));
   t.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace;
   t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(s,s);
-  t.anisotropy=Math.min(16,this.r.capabilities.getMaxAnisotropy());
+  t.anisotropy=Math.min(this.mobile?4:16,this.r.capabilities.getMaxAnisotropy());
   return this.textures[id]=t;
  }
  material(name){
@@ -149,8 +154,14 @@ export class Viewer{
    await Promise.all(this.assets)
   });
   if(type==='homes'&&context){
-   this.contextTask??=district(this).then(g=>this.neighbourhood=g);
-   await Promise.all([this.load('podium'),this.contextTask])
+   if(this.mobile){
+    await this.load('podium');
+    this.contextTask??=district(this).then(g=>this.neighbourhood=g);
+    await this.contextTask
+   }else{
+    this.contextTask??=district(this).then(g=>this.neighbourhood=g);
+    await Promise.all([this.load('podium'),this.contextTask])
+   }
   }
   return this.packs[type];
  }
@@ -280,7 +291,7 @@ export class Viewer{
   this.ambient.color.setHex(outside?0xffeddd:0xfff5e3);
   this.ambient.groundColor.setHex(outside?0x604b43:0xc5cbe2);
   this.r.toneMapping=outside||this.floor<0?T.ACESFilmicToneMapping:T.AgXToneMapping;
-  const mapSz=outside&&!this.mobile?4096:2048;
+  const mapSz=this.mobile?1024:outside?4096:2048;
   if(sun.shadow.mapSize.x!==mapSz){
    sun.shadow.mapSize.set(mapSz,mapSz);
    sun.shadow.map?.dispose();sun.shadow.map=null;
@@ -673,7 +684,7 @@ export class Viewer{
    for(const o of this.neighbourhood.children){
     if(o.userData.groundCover)o.visible=within;
     if(o.userData.micro)o.visible=this.aerial||this.exterior||this.floor<=4&&this.walk;
-    if(o.userData.far)o.geometry=this.aerial?o.userData.detail:o.userData.far
+    if(o.userData.far)o.geometry=this.aerial&&!this.mobile?o.userData.detail:o.userData.far
    }
   }
   if(this.mirrors.items.length)this.mirrors.update(this.camera);

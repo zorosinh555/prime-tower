@@ -18,6 +18,7 @@ export class Mirrors {
   this.items.length=0
  }
  install(view){
+  if(view.mobile)return;
   view.root.updateMatrixWorld(true);
   for(const mesh of view.mirrorMeshes){
    const box=new T.Box3().setFromObject(mesh);

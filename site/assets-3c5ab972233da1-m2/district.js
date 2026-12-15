@@ -1,25 +1,51 @@
 import * as T from 'three';
 import {GLTFLoader} from './lib/GLTFLoader.js';
+import {loadBitmap,shrinkTexture} from './mobile.js';
 
 // The same surface buffers and placements feed Blender and the interactive scene.
 export async function district(view) {
  const loader=new GLTFLoader(), images=new T.TextureLoader(), pending=[];
- const [layout,buf,apartments,works]=await Promise.all([
-  fetch('data/district.json').then(r=>r.json()),
-  fetch('data/district.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
-  loader.loadAsync('models/outsideapartment.glb'),loader.loadAsync('models/underconstructionbuilding.glb')
- ]);
+ const mobile=!!view.mobile;
+ let layout,buf,apartments,works;
+ if(mobile){
+  layout=await fetch('data/district.json').then(r=>r.json());
+  buf=await fetch('data/district.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  apartments=await loader.loadAsync('models/outsideapartment.glb');
+  works=await loader.loadAsync('models/underconstructionbuilding.glb');
+  for(const asset of [apartments,works]){
+   const m=asset.scene.getObjectByProperty('isMesh',true)?.material;
+   if(m){
+    shrinkTexture(m.map,512);
+    shrinkTexture(m.normalMap,256);
+    shrinkTexture(m.roughnessMap,256);
+    if(m.metalnessMap&&m.metalnessMap!==m.roughnessMap)shrinkTexture(m.metalnessMap,256);
+    for(const tx of new Set([m.map,m.normalMap,m.roughnessMap,m.metalnessMap]))if(tx)tx.anisotropy=Math.min(4,view.r.capabilities.getMaxAnisotropy())
+   }
+  }
+ }else{
+  [layout,buf,apartments,works]=await Promise.all([
+   fetch('data/district.json').then(r=>r.json()),
+   fetch('data/district.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
+   loader.loadAsync('models/outsideapartment.glb'),loader.loadAsync('models/underconstructionbuilding.glb')
+  ]);
+ }
  const root=new T.Group();root.name='Mapped neighbourhood';
  const maps={};
  function texture(file,colour=false,repeat=1,repeatY=repeat){
   const key=[file,colour,repeat,repeatY].join(':');
   if(maps[key])return maps[key];
   const map=new T.Texture();
-  pending.push(images.loadAsync('maps/'+file).then(t=>{map.image=t.image;map.needsUpdate=true}));
+  if(mobile){
+   const cap=file==='district_ground.jpg'?1024:colour?512:256;
+   map.flipY=false;
+   pending.push(loadBitmap('maps/'+file,{maxDim:cap,flipY:true,queue:true}).then(im=>{map.image=im;map.needsUpdate=true}));
+  }else{
+   pending.push(images.loadAsync('maps/'+file).then(t=>{map.image=t.image;map.needsUpdate=true}));
+  }
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace;
   map.repeat.set(repeat,repeatY);
-  map.anisotropy=Math.min(12,view.r.capabilities.getMaxAnisotropy());
+  map.anisotropy=Math.min(mobile?4:12,view.r.capabilities.getMaxAnisotropy());
   return maps[key]=map
  }
  const mat=(params={})=>new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.98,...params});

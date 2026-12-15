@@ -5,13 +5,13 @@ const palette={
  steel:0x929898,teal:0x063336,gold:0xeeb76e,windows:0x41515b,asphalt:0x454344,granite:0x74675e,
  leaf:0x73a541,tree:0x527040,stone:0xf4dabe,soffit:0xc87536,led:0xffad53,pot:0xb47748,pink:0xf64b72
 };
-function stencil(text,w,h,fg,font,bg=null){
- const c=document.createElement('canvas');c.width=1536;c.height=Math.round(1536*h/w);
+function stencil(text,w,h,fg,font,bg=null,maxAniso=8){
+ const c=document.createElement('canvas');c.width=maxAniso<=4?768:1536;c.height=Math.round(c.width*h/w);
  const ctx=c.getContext('2d');
  if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height)}
  ctx.fillStyle=fg;ctx.textBaseline='middle';ctx.textAlign='center';
  ctx.font=Math.round(c.height*.72)+'px '+font;ctx.fillText(text,c.width/2,c.height*.52,c.width*.94);
- const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=maxAniso;
  return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,alphaTest:.3,side:T.DoubleSide,toneMapped:false}))
 }
 function beamTexture(){
@@ -67,8 +67,9 @@ export class Architecture{
     container.add(inst)
    }
   }
+  const maxAniso=v.mobile?4:8;
   for(const [text,h,z] of [['P R I M E',.79,4.20],['T  O  W  E  R',.34,3.80]]){
-   const sign=stencil(text,5.72,h,'#ffcc84','Georgia');sign.rotation.order='ZXY';sign.rotation.set(Math.PI/2,0,Math.PI);sign.position.set(.15,14.421,z);this.groups.arcade.add(sign)
+   const sign=stencil(text,5.72,h,'#ffcc84','Georgia',null,maxAniso);sign.rotation.order='ZXY';sign.rotation.set(Math.PI/2,0,Math.PI);sign.position.set(.15,14.421,z);this.groups.arcade.add(sign)
   }
   // Local contact shadows under the cars, independent of the camera.
   const pad=document.createElement('canvas');pad.width=pad.height=128;
@@ -87,7 +88,7 @@ export class Architecture{
    this.groups.b1.add(a)
   }
   for(const y of [4.91,-10.38])for(const x of [-5.32,9.8,22.24])for(const s of [-1,1]){
-   const label=stencil(x>15?'Exit   →':'↑    Lobby  |  Lift',2.46,.402,'#fff6e1','Arial','#063336');
+   const label=stencil(x>15?'Exit   →':'↑    Lobby  |  Lift',2.46,.402,'#fff6e1','Arial','#063336',maxAniso);
    label.rotation.order='ZXY';label.rotation.set(Math.PI/2,0,s*Math.PI/2);
    label.position.set(x+s*.045,y,-.976);this.groups.b1.add(label)
   }
@@ -105,6 +106,7 @@ export class Architecture{
  }
  parking(v){
   v.root.add(this.groups.b1);
+  if(v.mobile)return;
   if(!this.reflector){
    const reflection=this.reflector=new Reflector(new T.PlaneGeometry(66.9,39.52),{textureWidth:1024,textureHeight:640,clipBias:.0001,multisample:0});
    reflection.position.set(10.45,1.81,-3.446);

@@ -1,23 +1,27 @@
 import * as T from 'three';
+import {isLowMemory,loadBitmap} from './mobile.js';
 
 // Keep one outstanding decode per viewer. Delay GPU allocation until we know the
 // room is still current, especially when scrubbing through the tour.
 export class Radiance {
- constructor(renderer){this.r=renderer}
+ constructor(renderer){this.r=renderer;this.mobile=isLowMemory()}
  cancel(){this.controller?.abort();this.controller=null}
  async load(n,apply,preview=false){
   this.cancel();
   const c=this.controller=new AbortController();
-  const dirs=!preview&&this.r.capabilities.maxTextureSize>=8192?['ultra','views']:['views'];
+  const dirs=!this.mobile&&!preview&&this.r.capabilities.maxTextureSize>=8192?['ultra','views']:['views'];
   for(const dir of dirs){
    try{
     const response=await fetch(dir+'/p'+n+'.jpg',{signal:c.signal});
     if(!response.ok)continue;
-    const bitmap=await createImageBitmap(await response.blob(),{imageOrientation:'flipY',colorSpaceConversion:'none'});
-    if(c.signal.aborted){bitmap.close();return}
+    const blob=await response.blob();
+    if(c.signal.aborted)return;
+    const bitmap=this.mobile?await loadBitmap(blob,{maxDim:2048,flipY:true}):await createImageBitmap(blob,{imageOrientation:'flipY',colorSpaceConversion:'none'});
+    if(c.signal.aborted){bitmap.close?.();return}
     const t=new T.Texture(bitmap);
-    t.wrapS=T.RepeatWrapping;t.anisotropy=Math.min(8,this.r.capabilities.getMaxAnisotropy());
-    t.addEventListener('dispose',()=>bitmap.close());t.needsUpdate=true;
+    t.flipY=false;
+    t.wrapS=T.RepeatWrapping;t.anisotropy=Math.min(this.mobile?4:8,this.r.capabilities.getMaxAnisotropy());
+    t.addEventListener('dispose',()=>bitmap.close?.());t.needsUpdate=true;
     apply(t);return
    }catch(e){if(c.signal.aborted)return;console.warn('Panorama',n,e)}
   }

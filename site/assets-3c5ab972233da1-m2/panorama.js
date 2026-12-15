@@ -1,15 +1,17 @@
 import {Radiance,framing} from './radiance.js';
+import {isLowMemory} from './mobile.js';
 import * as T from 'three';
 
 // Frame a Cycles equirectangular view with a perspective camera.
 export class Panorama {
  constructor(canvas){
   this.canvas=canvas;
-  const r=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+  const mobile=isLowMemory();
+  const r=this.renderer=new T.WebGLRenderer({canvas,antialias:!mobile,alpha:true});
   this.loader=new Radiance(r);
   this.scene=new T.Scene();
   this.camera=new T.PerspectiveCamera(65,1,.1,12);
-  const geo=new T.SphereGeometry(6,320,160);geo.scale(-1,1,1);
+  const geo=new T.SphereGeometry(6,mobile?96:320,mobile?48:160);geo.scale(-1,1,1);
   this.surface=new T.MeshBasicMaterial({transparent:true});
   this.scene.add(new T.Mesh(geo,this.surface));
   this.position=null;
@@ -27,7 +29,7 @@ export class Panorama {
   this.resize()
  }
  resize(){
-  this.renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  this.renderer.setPixelRatio(Math.min(isLowMemory()?1.25:2,devicePixelRatio));
   this.renderer.setSize(innerWidth,innerHeight,false);
   this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();this.render()
  }

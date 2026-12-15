@@ -1,5 +1,7 @@
 import {chooseQuick,runQuick,quickResize,quickKey,resetQuick,switchMode,stopTour,tourActive,standalone} from './quick.js';
+import {isLowMemory} from './mobile.js';
 const quick=chooseQuick();
+const lowMem=isLowMemory();
 document.body.dataset.engine=quick?'quick':'live';
 import {RoomMotion,extra,canClose} from './rooms.js';
 import {approach} from './selection.js';
@@ -92,8 +94,8 @@ function updateUI(){
  if(mode==='tower'){
   project();$('hint').textContent='Hover or scroll, then select a floor';
   shots.forEach((s,i)=>add(s[1],()=>{angle=i;updateUI()},i===angle?'active':''));
-  if(!quick)add('3D orbit',()=>go('orbit',selection),'live');
-  if(!standalone)add(quick?'Live 3D':'Light 360°',()=>switchMode(!quick,selection),'live');
+  if(quick){if(!standalone)add('3D orbit',()=>switchMode(false,selection,'orbit'),'live')}
+  else{add('3D orbit',()=>go('orbit',selection),'live');if(!standalone)add('Light 360°',()=>switchMode(true,selection),'live')}
   add('Site map',()=>go('map',selection),'bright');
  }else if(mode==='map'){
   title('Neighbourhood','Prime Tower');
@@ -245,7 +247,10 @@ async function go(next,n=floor,i=unit,r=room,focus){
  const slow=setTimeout(()=>{if(entering||changing)document.body.classList.add('preparing')},580);
  try{
   if(!viewer)await ensureViewer();
-  if(next==='orbit'||next==='map'||(next==='walk'&&n===0))await Promise.all([viewer.load('homes'),viewer.load('podium')]);
+  if(next==='orbit'||next==='map'||(next==='walk'&&n===0)){
+   if(viewer.mobile){await viewer.load('homes');await viewer.load('podium')}
+   else await Promise.all([viewer.load('homes'),viewer.load('podium')]);
+  }
   else await viewer.load(n>0?'homes':'podium',!solo);
   const handoff=mode==='film'&&next==='walk'&&panorama?.key===r;
   const resume=mode==='film'&&returnPose&&next==='walk';
@@ -447,8 +452,8 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 updateUI();if(!quick)requestAnimationFrame(frame);
-// Skip speculative apartment loading on Data Saver and slow connections.
-if(!quick&&!location.hash&&!location.search.includes('quality=original')&&!navigator.connection?.saveData&&!navigator.connection?.effectiveType?.endsWith('2g')){
+// Skip speculative apartment loading on mobile, Data Saver, and slow connections.
+if(!quick&&!lowMem&&!location.hash&&!query.has('view')&&!location.search.includes('quality=original')&&!navigator.connection?.saveData&&!navigator.connection?.effectiveType?.endsWith('2g')){
  const start=async()=>{if(mode!=='tower'||loading||viewer||document.hidden)return;
   try{await ensureViewer();if(mode!=='tower'||loading)return;viewer.load('homes',false).then(async()=>{
     if(loading||mode!=='tower')return;
@@ -459,9 +464,20 @@ if(!quick&&!location.hash&&!location.search.includes('quality=original')&&!navig
  };
  window.addEventListener('load',()=>setTimeout(start,680),{once:true});
 }
+web.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();loading=false;veil.hidden=true;
+ message('Graphics memory full. Tap Light 360° or close other tabs.',6000)
+});
 if(quick&&query.get('mode')==='live')message('WebGL 2 unavailable. Using Light 360°.',4500);
-if(location.hash==='#site-map')go('map',selection);
-else if(query.has('floor'))go('floor',selection);
+const startView=query.get('view');
+const startUnit=Number(query.get('unit'));
+const validUnit=[1,2,3,4,5].includes(startUnit)?startUnit:unit;
+const startRoom=query.get('room')||undefined;
+if(location.hash==='#site-map'||startView==='map')go('map',selection);
+else if(startView==='orbit')go('orbit',selection);
+else if(startView==='walk')go('walk',selection,validUnit,startRoom||(selection>0?'15':selection===0?'g10':'g04'));
+else if(startView==='unit')go('unit',selection,validUnit);
+else if(startView==='floor'||query.has('floor'))go('floor',selection);
 window.addEventListener('hashchange',()=>{if(location.hash==='#site-map')go('map',selection)});
 
 

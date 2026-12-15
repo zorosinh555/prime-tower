@@ -1,5 +1,6 @@
 import {model} from './models.js';
 import {panel} from './access.js';
+import {loadMobileGlbMaterial} from './mobile.js';
 import * as T from 'three';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {MeshoptDecoder} from './lib/meshopt_decoder.module.js';
@@ -25,13 +26,9 @@ export class Fittings{
  }
  async load(k){
   if(this.records[k])return this.records[k];
-  return this.records[k]=Promise.all([model(this.loader,k,this.view.original),small(k),small(k+'-far'),this.layout]).then(([gltf,low,far])=>{
-   const mesh=gltf.scene.getObjectByProperty('isMesh',true);
-   const full=mesh.geometry,m=mesh.material;
-   if(!full.boundingBox)full.computeBoundingBox();
-   const dim=full.boundingBox.getSize(vector()),ctr=full.boundingBox.getCenter(vector());
+  const setupMaterial=(m)=>{
    for(const tex of new Set([m.map,m.normalMap,m.roughnessMap,m.metalnessMap])){
-    if(tex)tex.anisotropy=Math.min(12,this.view.r.capabilities.getMaxAnisotropy())
+    if(tex)tex.anisotropy=Math.min(this.view.mobile?4:12,this.view.r.capabilities.getMaxAnisotropy())
    }
    m.envMapIntensity=k==='door'?.86:1.15;
    if(k!=='door'){
@@ -49,11 +46,34 @@ export class Fittings{
       #include <opaque_fragment>`)
     }
    }
+  };
+  if(this.view.mobile){
+   return this.records[k]=(async()=>{
+    await this.layout;
+    const low=await small(k);
+    const far=await small(k+'-far');
+    const m=await loadMobileGlbMaterial('models/'+k+'-live.glb',T,{colorMax:512,dataMax:256,anisotropy:Math.min(4,this.view.r.capabilities.getMaxAnisotropy())});
+    if(!low.boundingBox)low.computeBoundingBox();
+    const dim=low.boundingBox.getSize(vector()),ctr=low.boundingBox.getCenter(vector());
+    setupMaterial(m);
+    this[k]={full:low,low,far,m,dim,ctr}
+   })()
+  }
+  return this.records[k]=Promise.all([model(this.loader,k,this.view.original),small(k),small(k+'-far'),this.layout]).then(([gltf,low,far])=>{
+   const mesh=gltf.scene.getObjectByProperty('isMesh',true);
+   const full=mesh.geometry,m=mesh.material;
+   if(!full.boundingBox)full.computeBoundingBox();
+   const dim=full.boundingBox.getSize(vector()),ctr=full.boundingBox.getCenter(vector());
+   setupMaterial(m);
    this[k]={full,low,far,m,dim,ctr}
   })
  }
  async prepare(type){
   if(type==='homes')return this.load('door');
+  if(this.view.mobile){
+   for(const k of ['lamborgini','bmwm3','urus'])await this.load(k);
+   return
+  }
   await Promise.all(['lamborgini','bmwm3','urus'].map(k=>this.load(k)))
  }
  instance(k,root,length,angle,x,y,z,width,depth){
