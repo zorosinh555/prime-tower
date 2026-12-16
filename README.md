@@ -2,6 +2,10 @@
 
 Double-click **Start Prime Tower.cmd** on this PC. Keep the console open during your visit. It uses the installed Node.js runtime and a loopback address. Closing the console stops that copy of the website. No internet connection is needed. A recent Chrome or Edge browser with WebGL 2 works best.
 
+## Mobile and laptop Orbit
+
+Use **3D orbit** on the home screen. Drag to rotate and pinch or scroll to zoom. Select a floor, a residence and a room. **Top view** switches to the overhead plan. The lightweight exterior uses a separate mesh and baked materials. Full scene on supported computers loads the complete environment. Phones use 360° room positions. Browsers without suitable GPU support rotate through 48 views of the model, with horizontal movement only.
+
 ## Floor selection and access
 
 Selecting a floor from the street or 3D orbit zooms in and separates the building to show a furnished 3D cutaway. On residential levels the lower floors and site stream in after the cutaway. **Isolate** and **Building** switch between these views. The first load includes shader compilation. Reduced motion follows the device setting.

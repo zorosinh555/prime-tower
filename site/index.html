@@ -1,19 +1,22 @@
 <!doctype html>
-<html lang="en"><head><base href="./assets-3c5ab972233da1-m3/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head><base href="./assets-321ede23de89d2-v3/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Prime Tower · Mehsana</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script></head>
 <body data-mode="tower">
+<script>
+if(new URLSearchParams(location.search).get('view')==='orbit')document.body.dataset.mode='opening';
+</script>
 <main>
 <div id="quick" hidden></div>
 <canvas id="web" aria-label="Interactive 3D model"></canvas>
-<div id="hero"><div id="frame"><img id="render" fetchpriority="high" src="views/Arrival.webp" alt="Prime Tower, Mehsana. Architectural visualisation" draggable="false">
+<div id="hero"><div id="frame"><img id="render" fetchpriority="high" alt="Prime Tower, Mehsana. Architectural visualisation" draggable="false">
 <svg id="bands" viewBox="0 0 1600 900" aria-label="Choose a floor"></svg></div></div>
 <div id="film" hidden><img id="still" alt="Prime Tower tour view"><canvas id="sphere" aria-label="Drag for 360 degree view" hidden></canvas></div>
 <div id="shade"></div>
 <header>
 <button id="brand" aria-label="Prime Tower home"><img src="mark.svg" alt=""><span>PRIME <b>TOWER</b><small>MEHSANA</small></span></button>
-<nav><button id="back" hidden>← Back</button><button id="guide"><svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6Z"/></svg>Guided tour</button><button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></nav>
+<nav><button id="back" hidden>← Back</button><button id="guide"><svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6Z"/></svg>Guided tour</button><button id="help" aria-label="Interactive guide"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M8.1 7.7a2 2 0 1 1 2.7 1.9c-.7.3-.9.7-.9 1.3m0 2.6v.2"/></svg><span>Guide</span></button><button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></nav>
 </header>
 <section id="intro"><div class="eyebrow">Mehsana, Gujarat</div><h1>Prime<br><em>Tower</em></h1><p>3 &amp; 4 BHK residences</p><button class="primary" id="explore"><span>Explore floor 07</span><i>↗</i></button></section>
 <div id="rail" aria-label="Floor selector"></div>
@@ -22,7 +25,9 @@
 <div id="hint"></div>
 <div id="toolbar"></div>
 <div id="near"></div>
-<div id="pad" hidden><button data-key="w" aria-label="Forward">↑</button><button data-key="a" aria-label="Left">←</button><button data-key="s" aria-label="Backward">↓</button><button data-key="d" aria-label="Right">→</button></div>
-<div id="veil" hidden><div><img src="mark.svg" alt=""><span>Loading model</span></div></div>
+<div id="joystick" hidden aria-label="Walk movement joystick"><div class="joy-base"><span class="joy-ring"></span><span class="joy-dir joy-n"></span><span class="joy-dir joy-s"></span><span class="joy-dir joy-w"></span><span class="joy-dir joy-e"></span><div class="joy-knob" id="joy-knob"></div></div></div>
+<div id="load-pill" hidden><i id="pill-bar"></i><span id="pill-msg">Loading 3D · 0%</span></div>
+<div id="veil" hidden><div class="veil-card"><div class="veil-ring"><svg viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="37"/><circle id="veil-arc" class="ring-fg" cx="42" cy="42" r="37"/></svg><img src="mark.svg" alt=""></div><strong id="veil-pct">0%</strong><div class="veil-track"><i id="veil-bar"></i></div><span id="veil-msg">Loading model</span></div></div>
 <div id="notice" hidden></div>
+<div id="tutorial" hidden></div>
 </main><script type="module" src="app.js"></script></body></html>
