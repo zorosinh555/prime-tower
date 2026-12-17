@@ -208,16 +208,6 @@ function cube(images,mirror,keep,landing){
     yaw+=velYaw*dt*mirror;pitch=Math.max(-78,Math.min(78,pitch+velPitch*dt));
     const damp=Math.exp(-dt*7.5);velYaw*=damp;velPitch*=damp;running=true
    }else{velYaw=velPitch=0}
-   if(cursorMode&&cursorActive&&!held){
-    if(Math.abs(cursorNX)>0.20){
-     const s=(Math.abs(cursorNX)-0.20)/0.80;
-     yaw+=Math.sign(cursorNX)*Math.pow(s,1.4)*62*dt*mirror;running=true
-    }
-    if(Math.abs(cursorNY)>0.34){
-     const sy=(Math.abs(cursorNY)-0.34)/0.66;
-     pitch=Math.max(-78,Math.min(78,pitch-Math.sign(cursorNY)*Math.pow(sy,1.4)*30*dt));running=true
-    }
-   }
    if(Math.abs(targetZoom-zoom)>0.0005){
     zoom+=(targetZoom-zoom)*Math.min(1,dt*14);running=true
    }else zoom=targetZoom;

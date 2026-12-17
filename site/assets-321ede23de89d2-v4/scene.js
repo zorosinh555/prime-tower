@@ -1,4 +1,4 @@
-import {isLowMemory,loadBitmap,resolveMapUrl,yieldFrame} from './mobile.js';
+import {isIOS,isLowMemory,loadBitmap,resolveMapUrl,yieldFrame} from './mobile.js';
 import {fetchGunzipProgress} from './progress.js';
 import {installBalcony,slide} from './balcony.js';
 import {canClose,extra,planRoom,amenityAt} from './rooms.js';
@@ -28,8 +28,8 @@ const loadPack=async(name,meter)=>{
  const [plan,info,buf,lighting]=await Promise.all([
   name==='homes'?unpack('overview',pPlan,615233):null,
   json(name),
-  unpack(name,pBin,name==='homes'?14187769:3632441),
-  unpack(name==='homes'?'walk-light':'podium-light',pLit,name==='homes'?7123904:5512313)
+  unpack(name,pBin,name==='homes'?14268757:3632441),
+  unpack(name==='homes'?'walk-light':'podium-light',pLit,name==='homes'?7124816:5512313)
  ]);
  const cache={},coarse=new Map();
  if(plan){
@@ -59,11 +59,13 @@ export class Viewer{
  constructor(canvas,dirty){
   this.original=new URLSearchParams(location.search).get('quality')==='original';
   this.mobile=!this.original&&isLowMemory();
+  this.isIOS=!this.original&&isIOS;
+  this.constrained=!this.original&&(this.isIOS||(navigator.deviceMemory&&navigator.deviceMemory<=3));
   this.resScale=1;this.perfSkipMirror=false;
   this.canvas=canvas;this.dirty=dirty;
   const s=this.scene=new T.Scene(),cam=this.camera=new T.PerspectiveCamera(40,1,.12,260);
   cam.up.copy(up);cam.position.set(0,-23,45);
-  const aa=this.mobile?(!navigator.deviceMemory||navigator.deviceMemory>=4):true;
+  const aa=!this.constrained;
   const r=this.r=new T.WebGLRenderer({canvas,alpha:true,antialias:aa,powerPreference:this.mobile?'default':'high-performance'});
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.shadowMap.autoUpdate=false;
   r.toneMapping=T.AgXToneMapping??T.ACESFilmicToneMapping;r.toneMappingExposure=1;
@@ -73,19 +75,23 @@ export class Viewer{
   this.arch=new Architecture(this);this.fittings=new Fittings(this);this.root=group();s.add(this.root);
   this.ambient=new T.HemisphereLight(0xfff5e3,0xc5cbe2,1.35);this.ambient.position.copy(up);s.add(this.ambient);
   const sun=this.sun=new T.DirectionalLight(0xffedcf,2.6);sun.castShadow=true;
-  const initShadow=this.mobile?1024:2048;
+  const initShadow=this.constrained?512:this.mobile?1024:2048;
   sun.shadow.mapSize.set(initShadow,initShadow);sun.shadow.normalBias=.018;sun.shadow.bias=-.00015;sun.shadow.radius=2;
   s.add(sun,sun.target);
-  this.interiors={homes:new Interior('walk',this.mobile),podium:new Interior('podium',this.mobile)};
+  this.interiors={homes:new Interior('walk',this.mobile,this.isIOS,this.original),podium:new Interior('podium',this.mobile,this.isIOS,this.original)};
   this.mirrors=new Mirrors();
   this.assets=[];
   this._skyProgress=0;
-  this.assets.push(new HDRLoader().loadAsync('maps/sky.hdr',e=>{
-   if(e.total)this._skyProgCb?.(e.loaded/e.total);
-  }).then(t=>{
-   this._skyProgCb?.(1);
-   this.sky=t;t.mapping=T.EquirectangularReflectionMapping;s.environment=t;this.skyReady=true;this.background();dirty()
-  }));
+  if(this.constrained){
+   this.skyReady=true;
+  }else{
+   this.assets.push(new HDRLoader().loadAsync('maps/sky.hdr',e=>{
+    if(e.total)this._skyProgCb?.(e.loaded/e.total);
+   }).then(t=>{
+    this._skyProgCb?.(1);
+    this.sky=t;t.mapping=T.EquirectangularReflectionMapping;s.environment=t;this.skyReady=true;this.background();dirty()
+   }));
+  }
   s.environmentRotation.x=Math.PI/2;s.backgroundRotation.x=Math.PI/2;
   this.overviews=new WeakMap();this.images=new Map();this.materials={};this.textures={};this.groups={};this.ray=new T.Raycaster();
   this.doors=[];this.colliders=[];this.mirrorMeshes=[];this.packs={};
@@ -93,8 +99,8 @@ export class Viewer{
   this.resize();
  }
  resize(){
-  const density=this.mobile?Math.min(devicePixelRatio,2):Math.min(1.5,Math.max(1,devicePixelRatio));
-  const maxPx=this.mobile?1650000:2350000;
+  const density=this.isIOS?Math.min(devicePixelRatio,1.35):this.mobile?Math.min(devicePixelRatio,1.65):Math.min(1.5,Math.max(1,devicePixelRatio));
+  const maxPx=this.isIOS?1050000:this.mobile?1450000:2200000;
   const capDpr=Math.min(density,Math.max(1,Math.sqrt(maxPx/(innerWidth*innerHeight))));
   this.r.setPixelRatio(Math.max(0.85,capDpr*(this.resScale||1)));
   this.r.setSize(innerWidth,innerHeight,false);this.camera.aspect=innerWidth/innerHeight;
@@ -107,11 +113,11 @@ export class Viewer{
   const id=k+'-'+s+'-'+colour;
   if(this.textures[id])return this.textures[id];
   const t=new T.Texture();
-  const cap=this.mobile?(colour?1024:512):this.r.capabilities.maxTextureSize;
+  const cap=this.constrained?(colour?512:256):this.mobile?(colour?1024:512):(this.original?this.r.capabilities.maxTextureSize:(colour?2048:1024));
   const src=k+'-'+cap;
   if(!this.images.has(src)){
    const prog=this.meter?.track('tex:'+src,.22,'Loading material textures');
-   const p=this.mobile
+   const p=!this.original
     ?resolveMapUrl(k+'.webp',true).then(url=>loadBitmap(url,{maxDim:cap,flipY:true,queue:true,onProgress:f=>prog?.(f)}))
     :get('maps/'+k+'.webp').then(r=>r.blob()).then(async blob=>{
      const opts={imageOrientation:'flipY',colorSpaceConversion:'none'};
@@ -136,7 +142,7 @@ export class Viewer{
   if(this.materials[name])return this.materials[name];
   const a=this.surfaces[name]||{c:[.65,.63,.61],r:.5,m:0};
   const c=new T.Color(Math.min(1,a.c[0]),Math.min(1,a.c[1]),Math.min(1,a.c[2])),s=a.s||1;
-  const m=new T.MeshStandardMaterial({color:c,roughness:a.r,metalness:a.m,map:/^(Chalk|Clay plaster)/.test(name)&&a.normalStrength?null:this.texture(a.d,s,true),normalMap:this.texture(a.n,s,false),normalScale:new T.Vector2().setScalar(a.normalStrength??.28)});
+  const m=new T.MeshStandardMaterial({color:c,roughness:a.r,metalness:a.m,map:/^Chalk/.test(name)&&a.normalStrength?null:this.texture(a.d,s,true),normalMap:this.texture(a.n,s,false),normalScale:new T.Vector2().setScalar(a.normalStrength??.28)});
   if(a.rough){m.roughnessMap=this.texture(a.rough,s,false);m.roughness=a.normalStrength?1:Math.min(1,a.r*1.3+.08)}
   if(a.orm){m.metalnessMap=m.roughnessMap;m.metalness=a.orm}
   if(a.a){m.alphaMap=this.texture(a.a,s,false);m.alphaTest=.39;m.side=T.DoubleSide}
@@ -273,7 +279,7 @@ export class Viewer{
    }
    if(performance.now()-tYield>9){await yieldFrame();tYield=performance.now()}
   }
-  for(const {parent,m,parts,shell,isCol,isMirror} of batch.values()){
+   for(const {parent,m,parts,shell,isCol,isMirror} of batch.values()){
    const g=parts.length===1?parts[0]:mergeGeometries(parts);
    if(parts.some(part=>this.overviews.has(part))){
     const plan=new T.BufferGeometry();
@@ -285,6 +291,7 @@ export class Viewer{
     }
     plan.setIndex(index);plan.computeBoundingSphere();this.overviews.set(g,plan)
    }
+   for(const part of parts){this.overviews.delete(part);if(parts.length>1)part.dispose()}
    g.computeBoundingSphere();
    const mesh=new T.Mesh(g,m);
    mesh.castShadow=!m.transparent;mesh.receiveShadow=true;mesh.frustumCulled=true;
@@ -491,16 +498,23 @@ export class Viewer{
    this.terraces=group();city.add(this.terraces);
    for(const i of ids)this.copy('garden'+i,this.terraces);
    for(const name of ['street','deck','road','trees','streetUp'])this.copy(name,city);
+   this._cityPodium=!!this.groups.street;
    this.fittings.road(city);this.arch.attach(this,city);
-   city.add(this.neighbourhood);
+   if(this.neighbourhood){city.add(this.neighbourhood);this._cityEnv=true}
    this.band=new T.Mesh(new T.BoxGeometry(44.9,27.6,3.29),new T.MeshBasicMaterial({color:0xffce77,transparent:true,opacity:.46,depthWrite:false}));
    city.add(this.band)
+  }else{
+   if(!this._cityPodium&&this.groups.street){
+    for(const name of ['street','deck','road','trees','streetUp'])this.copy(name,this.city);
+    this.fittings.road(this.city);this._cityPodium=true
+   }
+   if(!this._cityEnv&&this.neighbourhood){this.city.add(this.neighbourhood);this._cityEnv=true}
   }
   this.band.visible=false;
   access(this,this.city,0,false);
   this.city.position.z=selected?-(selected-1)*pitch:0;
   this.arch.stack(selected,walk);
-  this.crown.visible=!selected||walk;
+  if(this.crown)this.crown.visible=!selected||walk;
   this.terraces.visible=selected!==1;
   const matrix=new T.Matrix4();
   for(const {inst,kind} of this.stacks){

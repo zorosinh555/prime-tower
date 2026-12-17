@@ -1,10 +1,20 @@
 import {orbitView,chooseQuick,runQuick,quickResize,quickKey,resetQuick,switchMode,stopTour,tourActive,standalone,setQuickCursorLook} from './quick.js';
-import {isLowMemory} from './mobile.js';
+import {isIOS,isLowMemory} from './mobile.js';
 import {LoadMeter} from './progress.js';
 import {createTutorial} from './tutorial.js';
 
-const quick=chooseQuick();
+const CRASH_KEY='prime_live_crash_guard';
+let quick=chooseQuick();
 const lowMem=isLowMemory();
+if(!quick&&(isIOS||lowMem)){
+ try{
+  if(sessionStorage.getItem(CRASH_KEY)==='1'){
+   sessionStorage.removeItem(CRASH_KEY);
+   quick=true;
+   setTimeout(()=>message?.('Switched to fast 360° mode for smooth performance',3600),400);
+  }
+ }catch{}
+}
 let compact=false;
 document.body.dataset.engine=quick?'quick':'live';
 import {RoomMotion,extra,canClose} from './rooms.js';
@@ -284,12 +294,13 @@ async function go(next,n=floor,i=unit,r=room,focus){
  const meter=new LoadMeter(loaderLabel,(flight||entering||changing||zoomUnit)?'pill':'veil');
  const slow=setTimeout(()=>{if(entering||changing||flight)document.body.classList.add('preparing')},entering||flight?1350:580);
  try{
+  if(lowMem||isIOS)try{sessionStorage.setItem(CRASH_KEY,'1')}catch{}
   if(!viewer)await ensureViewer();
   if(next==='orbit'||next==='map'||(next==='walk'&&n===0)){
    if(viewer.mobile){await viewer.load('homes',true,meter);await viewer.load('podium',false,meter)}
    else await Promise.all([viewer.load('homes',true,meter),viewer.load('podium',false,meter)]);
   }
-  else await viewer.load(n>0?'homes':'podium',!solo,meter);
+  else await viewer.load(n>0?'homes':'podium',!(solo||next==='walk'||viewer.mobile),meter);
   if(approachRoom)await approachRoom;
   const handoff=mode==='film'&&next==='walk'&&panorama?.key===r;
   const resume=mode==='film'&&returnPose&&next==='walk';
@@ -306,6 +317,7 @@ async function go(next,n=floor,i=unit,r=room,focus){
   if(mode==='walk'&&!resume)await viewer.prepareWalk();
   else if(flight&&viewer.r.compileAsync)await viewer.r.compileAsync(viewer.scene,viewer.camera);
   viewer.draw();
+  try{if(sessionStorage.getItem(CRASH_KEY))sessionStorage.removeItem(CRASH_KEY)}catch{}
   updateUI();
   if(mode==='walk'){
    const hintMsg=viewer.mobile?'Use left joystick to walk · Swipe to look · Tap a door':(cursorLook?'Left joystick to walk · Move cursor to look · Click/E for doors':'Left joystick or WASD to walk · Drag to look · E for doors');
@@ -546,18 +558,6 @@ function frame(now){
  if(mode==='film')panorama?.tick(dt);
  if(viewer&&!loading&&!compact&&mode!=='tower'&&mode!=='film'){
   if(mode==='walk'){
-   if(cursorLook&&cursorActive&&!drag&&!tutorial.isOpen()&&!document.querySelector('.liftMenu')){
-    let steered=false;
-    if(Math.abs(cursorNX)>.20){
-     const s=(Math.abs(cursorNX)-.20)/.80;
-     viewer.yaw+=Math.sign(cursorNX)*Math.pow(s,1.45)*1.18*dt;steered=true
-    }
-    if(Math.abs(cursorNY)>.34){
-     const sy=(Math.abs(cursorNY)-.34)/.66;
-     viewer.pitch=Math.max(-1.45,Math.min(1.45,viewer.pitch-Math.sign(cursorNY)*Math.pow(sy,1.45)*.52*dt));steered=true
-    }
-    if(steered){motion.end(viewer);viewer.look()}
-   }
    motion.tick(viewer,now);turn(dt);
    if(viewer.arriveUp){viewer.arriveUp=false;go('walk',1,unit,'15');requestAnimationFrame(frame);return}
    const down=(k,a)=>keys[k]||keys['arrow'+a]?1:0;
@@ -583,6 +583,7 @@ function frame(now){
   viewer.tick(dt);
   if(dirty){
    viewer.draw();dirty=false;
+   try{if(sessionStorage.getItem(CRASH_KEY))sessionStorage.removeItem(CRASH_KEY)}catch{}
    governPerformance(rawDt);
    const ms=rawDt;
    frameSamples.push(ms);if(frameSamples.length>180)frameSamples.shift();

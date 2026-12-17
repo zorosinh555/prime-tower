@@ -77,16 +77,6 @@ export class Panorama {
   if(this.canvas.hidden)return;
   let dirty=false;
   if(this.auto){this.az+=dt*.055;dirty=true}
-  else if(this.cursorMode&&this.cursorActive&&!this.position){
-   if(Math.abs(this.cursorNX)>.20){
-    const s=(Math.abs(this.cursorNX)-.20)/.80;
-    this.az+=Math.sign(this.cursorNX)*Math.pow(s,1.45)*1.05*dt;dirty=true
-   }
-   if(Math.abs(this.cursorNY)>.34){
-    const sy=(Math.abs(this.cursorNY)-.34)/.66;
-    this.alt=Math.max(-1.42,Math.min(1.42,this.alt-Math.sign(this.cursorNY)*Math.pow(sy,1.45)*.5*dt));dirty=true
-   }
-  }
   if(dirty)this.render()
  }
 }

@@ -20,8 +20,25 @@ export class Mirrors {
   this.items.length=0;this._lastBest=null;this._renderedThisCam=false
  }
  install(view){
-  if(view.mobile)return;
+  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+  const constrained=ios||(navigator.deviceMemory&&navigator.deviceMemory<=2);
+  if(constrained){
+   for(const mesh of view.mirrorMeshes){
+    const m=mesh.material;
+    if(!m||m.userData?._mirrorTuned)continue;
+    const screen=m.name?.endsWith('Display glass');
+    const tuned=m.clone();
+    tuned.color.setHex(screen?0x0a0d12:0x3b4148);
+    tuned.roughness=screen?.12:.06;
+    tuned.metalness=screen?.85:.92;
+    tuned.envMapIntensity=.85;
+    tuned.userData._mirrorTuned=true;
+    mesh.material=tuned;
+   }
+   return;
+  }
   view.root.updateMatrixWorld(true);
+  const w=view.mobile?256:512,h=view.mobile?192:320;
   for(const mesh of view.mirrorMeshes){
    const box=new T.Box3().setFromObject(mesh);
    const size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
@@ -30,7 +47,7 @@ export class Mirrors {
    if(depth>.02||width>(screen?1.7:1.2)||size.z<.2)continue;
    const normal=new T.Vector3(+(size.x<size.y),+(size.y<size.x),0);
    const shape=depth<.001?new T.CircleGeometry(width/2,48):new T.PlaneGeometry(width,size.z);
-   const surface=new Reflector(shape,{textureWidth:512,textureHeight:320,multisample:0,color:0xb5b5b5,clipBias:.0003});
+   const surface=new Reflector(shape,{textureWidth:w,textureHeight:h,multisample:0,color:0xb5b5b5,clipBias:.0003});
    if(screen){
     surface.material.fragmentShader=surface.material.fragmentShader.replace('blendOverlay( base.rgb, color )','vec3(.008,.011,.016)+min(base.rgb,vec3(2.))*0.054');
    }

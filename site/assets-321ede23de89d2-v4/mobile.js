@@ -1,8 +1,8 @@
 // Mobile texture-budget, pre-optimized fast map manifest, and decode helpers.
+export const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
 export const isLowMemory=()=>{
  if(new URLSearchParams(location.search).get('quality')==='original')return false;
- return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||
-  (navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform))||
+ return isIOS||/Android/i.test(navigator.userAgent)||
   matchMedia('(pointer:coarse)').matches||
   navigator.deviceMemory<=4
 };
@@ -159,9 +159,10 @@ export function shrinkTexture(tex,maxDim){
 }
 
 export async function loadFastGlbMaterial(entry,T,{anisotropy=4}={}){
+ const maxDim=isIOS?512:1024;
  const makeTex=async(url,colour)=>{
   if(!url)return null;
-  const im=await loadBitmap(url,{maxDim:0,flipY:false,queue:true});
+  const im=await loadBitmap(url,{maxDim,flipY:false,queue:true});
   const tex=new T.Texture(im);
   tex.flipY=false;
   tex.wrapS=tex.wrapT=T.RepeatWrapping;

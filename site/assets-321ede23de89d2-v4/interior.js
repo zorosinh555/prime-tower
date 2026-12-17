@@ -5,9 +5,11 @@ import {loadBitmap,resolveMapUrl} from './mobile.js';
 // blue component of 1. Curved meshes interpolate encoded RGB at the vertices.
 // Neither sample coordinate depends on the camera or on nearby door state.
 export class Interior {
- constructor(name,mobile=false){
+ constructor(name,mobile=false,ios=false,original=false){
   this.name=name;
   this.mobile=mobile;
+  this.ios=ios;
+  this.original=original;
   this.enabled={value:false};
   this.atlas={value:null};
   this.materials=new Map();
@@ -15,7 +17,7 @@ export class Interior {
  async load(meter){
   const loadTex=async(file,maxDim,colour,weight,label)=>{
    const prog=meter?.track('int:'+file,weight,label);
-   if(!this.mobile){
+   if(this.original){
     const t=await new T.TextureLoader().loadAsync('maps/'+file,e=>{if(e.total)prog?.(e.loaded/e.total)});
     prog?.(1);
     t.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace;
@@ -29,9 +31,10 @@ export class Interior {
    t.needsUpdate=true;
    return t
   };
+  const dim=this.ios?1024:2048;
   const [t,park]=await Promise.all([
-   loadTex(this.name+'-light.png',2048,false,1.6,'Loading interior lightmaps'),
-   this.name==='walk'?loadTex('skyline.jpg',2048,true,0.6,'Loading skyline backdrop'):null
+   loadTex(this.name+'-light.png',dim,false,1.6,'Loading interior lightmaps'),
+   this.name==='walk'?loadTex('skyline.jpg',dim,true,0.6,'Loading skyline backdrop'):null
   ]);
   if(park){
    park.mapping=T.EquirectangularReflectionMapping;this.park=park

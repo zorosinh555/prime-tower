@@ -105,11 +105,16 @@ export class Fittings{
    const len=Math.hypot(x,y),ux=x/len,uy=y/len;
    const opening=Math.hypot(...pivot.userData.end),inset=this.plan.hinges[k][5];
    for(const [offset,gap] of [[-inset/2,inset],[len+(opening-len-inset)/2,opening-len-inset]]){
+    if(gap<=.004)continue;
     const trim=new T.Mesh(this.trim??=new T.BoxGeometry(),this.view.material('Smoked walnut   /   joinery'));
-    trim.scale.set(gap-.008,.137,height);trim.rotation.z=Math.atan2(y,x);
+    trim.scale.set(gap+.006,.138,height);trim.rotation.z=Math.atan2(y,x);
     trim.position.set(pt[0]+offset*ux,pt[1]+offset*uy,4.02+height/2);
     trim.userData.isCollider=true;trim.receiveShadow=true;pivot.parent.add(trim)
    }
+   const lintel=new T.Mesh(this.trim??=new T.BoxGeometry(),this.view.material('Smoked walnut   /   joinery'));
+   lintel.scale.set(opening+.006,.138,.014);lintel.rotation.z=Math.atan2(y,x);
+   lintel.position.set(pt[0]+(opening/2-inset)*ux,pt[1]+(opening/2-inset)*uy,4.02+height-.004);
+   lintel.userData.isCollider=true;lintel.receiveShadow=true;pivot.parent.add(lintel);
    pivot.clear();pivot.position.set(...pt,4.02);
    d.sign=sign;d.max=degrees*Math.PI/180;d.parts=[pivot];
    panel(pivot,d,x,y,height,.108);
@@ -126,7 +131,7 @@ export class Fittings{
   }
  }
  road(city){
-  for(const [k,x,y,z,deg,l] of this.plan.cars)if(z> -1)this.instance(k,city,l,deg*Math.PI/180,x,y,z)
+  for(const [k,x,y,z,deg,l] of this.plan.cars)if(z> -1&&this[k])this.instance(k,city,l,deg*Math.PI/180,x,y,z)
  }
  update(camera,walk){
   if(!walk){
